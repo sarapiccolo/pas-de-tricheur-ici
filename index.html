@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pas de tricheur ici</title>
+<meta name="description" content="Jeu d'observation à deux : trouve le symbole commun avant ton adversaire.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>👾</text></svg>">
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@700&family=Outfit:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--pcb:#43207a;--pcb2:#371a66;--trace:#5b349b;--gold:#f3bd48;--gold2:#c98a1b;--cer:#fbf7f0;--ink:#22113f;--mut:#665a7d;--bad:#e5362b}
+*{box-sizing:border-box;min-width:0}
+html,body,#app{height:100%;margin:0}
+body{background:var(--pcb);color:var(--ink);font:16px/1.5 Outfit,system-ui,sans-serif;overflow-x:hidden}
+#pcb{position:fixed;inset:0;width:100%;height:100%;z-index:-1}
+h1,.bar,.big,.msg,.btn.main{font-family:"Chakra Petch",system-ui,sans-serif;font-weight:700}
+[hidden]{display:none!important}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:3px solid #fff;outline-offset:2px;box-shadow:0 0 0 6px var(--ink)}
+
+/* panneau = carte d'extension avec ses contacts dorés */
+section.win{position:relative;background:var(--cer);border-radius:22px 22px 6px 6px;box-shadow:0 14px 0 -2px var(--pcb2),0 26px 40px #1a083a80;margin-bottom:18px}
+section.win::after{content:"";position:absolute;left:26px;right:26px;top:100%;height:16px;background:repeating-linear-gradient(90deg,var(--gold) 0 11px,var(--gold2) 11px 13px,transparent 13px 19px)}
+section.win>.bar{padding:18px 24px 0;font-size:24px;line-height:1.2}
+.body{padding:16px 24px 24px;display:grid;gap:15px}
+.btn{min-height:48px;padding:8px 16px;background:#fff;border:2px solid #d5cbe6;border-radius:12px;font-weight:600;cursor:pointer;transition:transform .1s,border-color .15s}
+.btn:hover{border-color:var(--trace)}.btn:active{transform:translateY(2px)}
+.btn.main{background:var(--gold);border-color:var(--gold);box-shadow:0 4px 0 var(--gold2);font-size:19px;min-height:54px}
+.btn.main:hover{border-color:var(--gold2)}.btn.main:active{transform:translateY(4px);box-shadow:none}
+input[type=text]{width:100%;height:48px;padding:0 14px;background:#fff;border:2px solid #d5cbe6;border-radius:12px;font-size:16px}
+input[type=text]:focus{outline:0;border-color:var(--trace);box-shadow:0 0 0 3px #5b349b40}
+label b,fieldset legend{font-weight:600;display:block;margin-bottom:5px;padding:0}
+fieldset{border:0;margin:0;padding:0}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:#ebe3f5;border-radius:12px;padding:4px}
+.seg label{position:relative}.seg input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
+.seg span{display:block;text-align:center;padding:9px 4px;border-radius:9px;font-weight:600;color:var(--mut)}
+.seg input:checked+span{background:var(--pcb);color:#fff}
+.seg input:focus-visible+span{outline:3px solid var(--gold2)}
+.row{display:flex;gap:10px}.row>*{flex:1}.row .fit{flex:none}
+.hint{margin:0;font-size:14px;color:var(--mut)}
+.warn{background:#ffe9b8;border-radius:12px;padding:10px 14px;margin:0;font-size:15px}
+.code{font-size:46px;letter-spacing:.14em;text-indent:.14em;text-align:center;background:var(--pcb);color:var(--gold);border-radius:14px;line-height:1.5}
+.load{height:10px;border-radius:5px;background:#ebe3f5;overflow:hidden}
+.load i{display:block;height:100%;width:30%;border-radius:5px;background:var(--gold2);animation:go 1.6s ease-in-out infinite}
+@keyframes go{from{transform:translateX(-100%)}to{transform:translateX(340%)}}
+
+.home{min-height:100%;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,420px);gap:48px;align-items:center;max-width:1160px;margin:auto;padding:28px 20px}
+.home h1{color:#fff;font-size:clamp(40px,6.4vw,76px);line-height:.98;letter-spacing:-.01em;margin:0 0 14px;text-wrap:balance}
+.lead{color:#efe6ff;font-size:18px;margin:0 0 24px;max-width:33em}
+.demo{display:flex;gap:22px}.demo .card{width:min(46%,280px)}
+.demo .card:first-child{transform:rotate(-4deg)}.demo .card+.card{transform:rotate(3deg)}
+.center{min-height:100%;display:grid;place-items:center;padding:20px}.center .win{width:min(460px,100%)}
+
+/* carte = processeur en céramique, broches dorées */
+.card .bar{color:#fff;font-size:16px;line-height:26px;padding:0 6%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chip{--p:repeating-linear-gradient(90deg,var(--gold) 0 4.2%,transparent 4.2% 8.71%);--q:repeating-linear-gradient(var(--gold) 0 4.2%,transparent 4.2% 8.71%);padding:4%;background:var(--p) 50% 0/82% 6% no-repeat,var(--p) 50% 100%/82% 6% no-repeat,var(--q) 0 50%/6% 82% no-repeat,var(--q) 100% 50%/6% 82% no-repeat;animation:pop .28s cubic-bezier(.2,1.4,.5,1)}
+@keyframes pop{from{transform:scale(.86);opacity:.2}}
+.face{position:relative;aspect-ratio:1;background:var(--cer);border-radius:9%;box-shadow:inset 0 0 0 3px #fff,inset 0 0 0 5px #e4d9c6,0 3px 0 var(--pcb2);container-type:size;overflow:hidden;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.sym{position:absolute;padding:0;border:0;border-radius:50%;background:none;width:1.3em;height:1.3em;line-height:1.3em;text-align:center;cursor:pointer;-webkit-tap-highlight-color:transparent;font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif}
+.sym.good{background:var(--gold);box-shadow:0 0 0 .07em var(--ink)}
+.sym.wait{background:#e2d5f7}
+.lock .chip{animation:no .3s}
+@keyframes no{25%{transform:translateX(-10px)}75%{transform:translateX(10px)}}
+.lock .face::after{content:"Tricheur détecté !\A Bloqué 2 secondes";white-space:pre;position:absolute;inset:0;display:grid;place-items:center;text-align:center;background:#d92c22f2;color:#fff;font:700 9cqw/1.35 "Chakra Petch",system-ui,sans-serif}
+
+.play{height:100vh;height:100dvh;display:flex;flex-direction:column}
+.hud{display:flex;align-items:center;gap:10px;background:var(--ink);color:#fff;padding:6px 14px}
+.hud .p{flex:1;display:flex;gap:10px;align-items:center;overflow:hidden;font-weight:600}.hud .p:last-of-type{justify-content:flex-end}
+.hud .p span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hud .big{font-size:34px;line-height:1.1;color:var(--gold)}
+.hud .btn{min-height:44px;padding:4px 14px;background:none;border-color:#6b4d9c}
+.leds{display:grid;grid-template-columns:1fr 1fr;gap:18px;background:var(--ink);padding:0 14px 10px}
+.leds div{display:flex;gap:4px}.leds div+div{flex-direction:row-reverse}
+.leds i{flex:1;height:7px;border-radius:4px;background:#4b2f78}.leds i.on{background:var(--gold)}
+.table{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;gap:clamp(8px,2.5vw,36px);padding:8px;position:relative}
+.table .card{width:min(44vw,70dvh)}
+.table.three .card{width:min(31vw,70dvh)}
+.msg{position:absolute;inset:0;margin:auto;width:max-content;max-width:92%;height:max-content;padding:14px 30px;font-size:clamp(24px,5vw,44px);line-height:1.15;text-align:center;background:var(--gold);border-radius:18px;box-shadow:0 6px 0 var(--gold2),0 18px 30px #1a083a90;pointer-events:none;z-index:3;animation:pop .25s cubic-bezier(.2,1.6,.5,1)}
+@media(orientation:portrait){.table{flex-direction:column}.table .card{width:min(90vw,37dvh)}.table.three .card{width:min(84vw,27.5dvh)}.table.three .bar{display:none}.table.three .card:first-child{transform:rotate(180deg)}}
+@media(max-width:820px){.home{grid-template-columns:minmax(0,1fr);align-items:start;gap:26px}.demo{justify-content:center}.demo .card{width:min(44%,200px)}.lead{font-size:16px;margin-bottom:14px}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<svg id="pcb" aria-hidden="true"></svg>
+<main id="app"></main>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>
+{
+/* ---------- Cartes ---------- */
+// 57 symboles : assez pour le niveau expert (8 par carte)
+const SYM = ['💻','🖥️','⌨️','🖱️','🖨️','💾','💿','📱','☎️','🔋','🔌','📡','🛰️','🤖','👾','🕹️','🎮','🔒','🔑','🛡️','🐛','☁️','📁','🗑️','📧','🔍','⚙️','🔧','🧠','📷','🎧','🎤','📺','⏰','💡','🚀','🔥','🐧','🐍','🦊','☕','🍪','🌐','🧲','📊','📌','📎','✂️','🔗','🔔','⚠️','🚫','✅','❓','♻️','🧩','💣'];
+const LEVELS = {4:'Facile', 6:'Normal', 8:'Expert'};
+
+// Plan projectif : deux cartes ont toujours exactement un symbole commun.
+function deck(n){
+  const q = n-1, D = [[...Array(n).keys()]];
+  for(let i=0;i<q;i++) D.push([0, ...Array.from({length:q},(_,j)=>n+q*i+j)]);
+  for(let i=0;i<q;i++) for(let j=0;j<q;j++)
+    D.push([i+1, ...Array.from({length:q},(_,k)=>n+q*k+(i*k+j)%q)]);
+  return D;
+}
+const common = (a,b) => a.find(x=>b.includes(x));
+const rnd = (a,b) => a+Math.random()*(b-a);
+const shuffle = a => { a=[...a]; for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]} return a };
+
+/* ---------- Outils ---------- */
+const app = document.getElementById('app');
+const $ = s => app.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c=>`&#${c.charCodeAt(0)};`);
+const store = {get(k,d){try{return localStorage.getItem('pdt-'+k)??d}catch{return d}}, set(k,v){try{localStorage.setItem('pdt-'+k,v)}catch{}}};
+const cleanName = s => String(s??'').trim().slice(0,14) || 'Anonyme';
+let gen = 0; // change d'écran = les anciens minuteurs sont ignorés
+const later = (f,ms) => { const g=gen; setTimeout(()=>g===gen&&f(), ms) };
+
+let audio;
+function beep(...notes){
+  try{
+    audio ??= new AudioContext(); audio.resume();
+    notes.forEach((f,i)=>{const o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime+i*.09;
+      o.type='square';o.frequency.value=f;g.gain.setValueAtTime(.05,t);g.gain.exponentialRampToValueAtTime(.001,t+.12);
+      o.connect(g).connect(audio.destination);o.start(t);o.stop(t+.13)});
+  }catch{}
+}
+
+function cardHTML(ids, title, who){
+  const n = ids.length, turn = rnd(0,6.28), size = {4:[23,31],6:[17,24],8:[14,20]}[n], ring = n===4?4:n-1;
+  const syms = shuffle(ids).map((id,i)=>{
+    const mid = i>=ring, a = turn+i*6.283/ring, r = mid?0:n===4?27:33.5;
+    const x = 50+r*Math.cos(a), y = 50+r*Math.sin(a), z = rnd(...size);
+    return `<button class="sym" data-s="${id}" style="left:${x}%;top:${y}%;font-size:${z}cqw;transform:translate(-50%,-50%) rotate(${rnd(-180,180)}deg)" aria-label="${SYM[id]}">${SYM[id]}</button>`;
+  }).join('');
+  return `<div class="card" data-who="${who}"><div class="bar">${esc(title)}</div><div class="chip"><div class="face">${syms}</div></div></div>`;
+}
+
+/* ---------- Accueil ---------- */
+const invited = () => (location.hash.slice(1).toUpperCase().match(/^[A-Z0-9]{5}$/)||[])[0];
+const seg = (name,label,opts,val) => `<fieldset><legend>${label}</legend><div class="seg">${opts.map(([v,t])=>`<label><input type="radio" name="${name}" value="${v}" ${v==val?'checked':''}><span>${t}</span></label>`).join('')}</div></fieldset>`;
+const nameField = () => `<label><b>Ton pseudo</b><input type="text" id="name" maxlength="14" autocomplete="nickname" placeholder="Pseudo" value="${esc(store.get('name',''))}"></label>`;
+const readName = () => { const v=$('#name').value.trim(); store.set('name',v); return cleanName(v) };
+
+function home(note){
+  gen++; closeNet(); S=null;
+  const code = invited();
+  app.innerHTML = `<div class="home"><section>
+    <h1>Pas de tricheur ici</h1>
+    <p class="lead">Deux cartes ont toujours un seul symbole en commun. Touche-le avant ton adversaire. Au hasard, ça se paie : 2 secondes de blocage.</p>
+    <div class="demo"></div></section>
+    <section class="win"><div class="bar">${code?'Tu es attendu':'Nouvelle partie'}</div><div class="body">
+      ${note?`<p class="warn" role="alert">${esc(note)}</p>`:''}
+      ${nameField()}
+      ${code?`<p style="margin:0">Tu es invité à un duel, code <b>${code}</b>.</p>
+        <button class="btn main" id="join">Rejoindre le duel</button>
+        <button class="btn" id="own">Plutôt créer ma partie</button>`
+      :`${seg('diff','Difficulté',Object.entries(LEVELS),store.get('diff',6))}
+        ${seg('goal','Points pour gagner',[[5,5],[10,10],[15,15]],store.get('goal',10))}
+        <button class="btn main" id="host">Inviter un ami</button>
+        <div class="row"><button class="btn" id="local">À deux ici</button><button class="btn" id="solo">Solo, 60 s</button></div>
+        <div class="row"><input type="text" id="code" maxlength="5" placeholder="Code reçu" aria-label="Code reçu" autocomplete="off" autocapitalize="characters"><button class="btn fit" id="go">Rejoindre</button></div>
+        <p class="hint">« À deux ici » : un seul écran tactile, chacun son côté.</p>`}
+    </div></section></div>`;
+  demo();
+  const opts = () => { const d=+$('[name=diff]:checked').value, g=+$('[name=goal]:checked').value; store.set('diff',d); store.set('goal',g); return {diff:d,goal:g} };
+  if(code){
+    $('#join').onclick = () => join(code, readName());
+    $('#own').onclick = () => { history.replaceState(null,'',location.pathname+location.search); home() };
+  }else{
+    $('#host').onclick = () => host({...opts(), name:readName()});
+    $('#local').onclick = () => begin({mode:'local',...opts(),names:[readName(),'Joueur 2'],me:0});
+    $('#solo').onclick = () => begin({mode:'solo',...opts(),names:[readName(),''],me:0});
+    $('#go').onclick = () => { const c=$('#code').value.trim().toUpperCase(); /^[A-Z0-9]{5}$/.test(c) ? join(c,readName()) : $('#code').focus() };
+    $('#code').onkeydown = e => e.key==='Enter' && $('#go').click();
+  }
+}
+function demo(){
+  const [a,b] = shuffle(deck(6)), s = common(a,b), el = $('.demo');
+  el.innerHTML = cardHTML(a,'Carte A',0)+cardHTML(b,'Carte B',0);
+  el.onclick = e => { const t=e.target.closest('.sym'); if(!t) return;
+    if(+t.dataset.s===s){ beep(660,880); el.querySelectorAll(`[data-s="${s}"]`).forEach(x=>x.classList.add('good')); later(()=>$('.demo')&&demo(),1100) }
+    else beep(140) };
+}
+
+/* ---------- Partie ---------- */
+let S = null;
+function begin(o){
+  gen++;
+  S = {...o, deck:deck(o.diff), score:[0,0], n:0, open:false, lock:[0,0], claims:[]};
+  app.innerHTML = `<div class="play"><header class="hud">
+    <div class="p"><b class="big" id="s0">0</b><span id="n0"></span></div>
+    <span class="big" id="clock"></span>
+    <button class="btn" id="quit">Quitter</button>
+    <div class="p"><span id="n1"></span><b class="big" id="s1"></b></div></header>${S.mode==='solo'?'':'<div class="leds" aria-hidden="true"><div></div><div></div></div>'}
+    <div class="table ${S.mode==='local'?'three':''}"></div></div>`;
+  const other = 1-S.me;
+  $('#n0').textContent = S.names[S.me];
+  $('#n1').textContent = S.mode==='solo' ? 'Record '+best() : S.names[other];
+  $('#quit').onclick = () => { if(net) send({t:'bye'}); leave() };
+  const table = $('.table');
+  table.onpointerdown = e => { const t=e.target.closest('.sym'); if(t){ e.preventDefault(); tapped(t) } };
+  table.onclick = e => { if(e.detail===0){ const t=e.target.closest('.sym'); if(t) tapped(t) } }; // clavier
+  scores(); count(3);
+}
+const leave = () => { if(invited()) history.replaceState(null,'',location.pathname+location.search); home() };
+const best = () => +store.get('best'+S.diff,0);
+function scores(){
+  $('#s0').textContent = S.score[S.me];
+  if(S.mode==='solo') return;
+  $('#s1').textContent = S.score[1-S.me];
+  app.querySelectorAll('.leds div').forEach((d,i)=>{ const v=S.score[i?1-S.me:S.me]; d.innerHTML=Array.from({length:S.goal},(_,k)=>`<i class="${k<v?'on':''}"></i>`).join('') });
+}
+function msg(t){ $('.msg')?.remove(); if(t){ const d=document.createElement('div'); d.className='msg'; d.setAttribute('role','status'); d.textContent=t; $('.table').append(d) } }
+function count(k){
+  if(k){ msg(k); beep(440); return later(()=>count(k-1),800) }
+  msg(''); beep(880);
+  if(S.mode==='solo'){ S.end=Date.now()+60000; clock() }
+  if(S.mode!=='guest') deal();
+}
+function clock(){
+  const r = Math.max(0,Math.ceil((S.end-Date.now())/1000));
+  $('#clock').textContent = r+' s';
+  if(r) return later(clock,200);
+  S.open=false; const b=best(), rec=S.score[0]>b; if(rec) store.set('best'+S.diff,S.score[0]);
+  over(rec?'Nouveau record !':'Temps écoulé', `${S.score[0]} point${S.score[0]>1?'s':''} en 60 secondes.`+(rec?'':` Ton record : ${b}.`));
+}
+function deal(){
+  const c = shuffle([...S.deck.keys()]).slice(0,3);
+  S.n++; send({t:'round',n:S.n,c}); show(c);
+}
+function show(c){
+  S.cards = c.map(i=>S.deck[i]); S.open=true; S.claims=[]; S.done=false; S.t0=performance.now();
+  if(S.mode!=='solo') $('#n1').textContent = S.names[1-S.me];
+  const mine = i => cardHTML(S.cards[1+i], S.names[i], i), mid = cardHTML(S.cards[0],'Centre',-1);
+  $('.table').innerHTML = S.mode==='local' ? mine(1)+mid+mine(0) : mid+mine(S.me);
+  [0,1].forEach(paintLock);
+}
+function tapped(t){
+  const w = +t.closest('.card').dataset.who;
+  if(S.mode==='local' && w<0) return;           // à deux ici : chacun sur sa carte
+  const who = S.mode==='local' ? w : S.me, now = performance.now();
+  if(!S.open || now<S.lock[who]) return;
+  const s = +t.dataset.s;
+  if(s !== common(S.cards[0],S.cards[1+who])){
+    S.lock[who]=now+2000; paintLock(who); beep(160,110); send({t:'bad'}); return;
+  }
+  if(S.mode==='guest'){ S.open=false; t.classList.add('wait'); send({t:'tap',n:S.n,ms:now-S.t0}); }
+  else if(S.mode==='host'){ t.classList.add('wait'); claim(0,now-S.t0) }
+  else point(who);
+}
+function paintLock(who){
+  const c = $(`.card[data-who="${who}"]`), left = S.lock[who]-performance.now();
+  if(!c || left<=0) return;
+  c.classList.add('lock'); later(()=>c.classList.remove('lock'),left);
+}
+// Arbitrage : on compare les temps de réaction, pas l'ordre d'arrivée, pour
+// que celui qui a créé la partie ne soit pas avantagé par la connexion.
+function claim(who,ms){
+  if(S.done || S.claims[who]!=null) return;
+  S.claims[who]=ms;
+  if(who===1) judge(); else { const n=S.n; later(()=>S.n===n&&judge(), Math.min(net?.rtt||0,500)+60) }
+}
+function judge(){
+  if(S.done) return;
+  const [a,b]=S.claims; point(a==null?1:b==null?0:b<a?1:0);
+}
+function point(who){
+  S.done=true; S.score[who]++;
+  const end = S.mode!=='solo' && S.score[who]>=S.goal;
+  send({t:'point',who,score:S.score,end}); reveal(who,end);
+}
+function reveal(who,end){
+  S.open=false; scores();
+  const s = common(S.cards[0],S.cards[1+who]);
+  app.querySelectorAll('.table .sym').forEach(x=>{ x.classList.remove('wait'); if(+x.dataset.s===s) x.classList.add('good') });
+  const solo=S.mode==='solo', remote=S.mode==='host'||S.mode==='guest', mine=!remote||who===S.me;
+  mine?beep(660,880):beep(300,220);
+  if(!solo) msg(remote&&mine ? 'Point pour toi !' : `${SYM[s]} Point pour ${S.names[who]}`);
+  if(end) later(()=>over(remote?(mine?'Tu as gagné !':'Perdu !'):`${S.names[who]} gagne !`, `${S.names[0]} ${S.score[0]} – ${S.score[1]} ${S.names[1]}`),1500);
+  else if(S.mode!=='guest') later(deal, solo?350:1500);
+}
+function over(title,text){
+  gen++; beep(523,659,784,1046);
+  const o = {mode:S.mode,diff:S.diff,goal:S.goal,names:S.names,me:S.me};
+  app.innerHTML = `<div class="center"><section class="win"><div class="bar">Résultat</div><div class="body">
+    <h1 style="margin:0;font-size:40px;line-height:1.05">${esc(title)}</h1><p style="margin:0;font-size:18px">${esc(text)}</p>
+    <button class="btn main" id="again">Rejouer</button><button class="btn" id="back">Accueil</button></div></section></div>`;
+  $('#again').onclick = () => { if(o.mode==='guest'){ send({t:'again'}); $('#again').textContent='Ça relance…' } else if(o.mode==='host') startRemote(); else begin(o) };
+  $('#back').onclick = () => { send({t:'bye'}); leave() };
+}
+
+/* ---------- Duel à distance (pair à pair, via PeerJS) ---------- */
+let net = null; // {role,peer,conn,code,opts,rtt,seen,timer}
+const pid = c => 'pas-de-tricheur-ici-'+c;
+const send = m => { if(net?.conn?.open) net.conn.send(m) };
+function closeNet(){ if(!net) return; const n=net; net=null; clearInterval(n.timer); clearTimeout(n.retry); setTimeout(()=>n.peer?.destroy(),200) }
+function wait(title,html){
+  gen++; S=null;
+  app.innerHTML = `<div class="center"><section class="win"><div class="bar">${title}</div><div class="body">${html}<div class="load"><i></i></div><p class="hint" id="st" role="status"></p><button class="btn" id="stop">Annuler</button></div></section></div>`;
+  $('#stop').onclick = leave;
+}
+const status = t => { const e=$('#st'); if(e) e.textContent=t };
+function ready(){ if(window.Peer) return true; home('Le module de connexion ne s’est pas chargé. Vérifie ta connexion Internet, puis recharge la page.'); return false }
+
+function host(opts){
+  if(!ready()) return;
+  const A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789', code=Array.from({length:5},()=>A[Math.floor(Math.random()*A.length)]).join('');
+  net = {role:'host',opts,code,rtt:0}; lobby(); openHost(net);
+}
+function lobby(note){
+  const link = location.href.split('#')[0]+'#'+net.code, file = location.protocol==='file:';
+  wait('Inviter un ami', `${note?`<p class="warn">${esc(note)}</p>`:''}
+    ${file?'<p class="warn">Ce fichier est ouvert depuis ton ordinateur : le lien ne marchera que lorsque le jeu sera en ligne. Ton ami peut quand même entrer le code s’il a aussi le fichier.</p>':''}
+    <p style="margin:0">Envoie ce lien à ton ami :</p>
+    <input type="text" id="link" readonly value="${esc(link)}" aria-label="Lien d'invitation">
+    <div class="row"><button class="btn main" id="copy">Copier le lien</button>${navigator.share?'<button class="btn" id="share">Partager</button>':''}</div>
+    <p style="margin:0">ou donne-lui ce code :</p><div class="big code">${net.code}</div>`);
+  $('#copy').onclick = async () => { try{ await navigator.clipboard.writeText(link) }catch{ $('#link').select(); document.execCommand('copy') } $('#copy').textContent='Copié !' };
+  if($('#share')) $('#share').onclick = () => navigator.share({title:'Pas de tricheur ici',text:'Viens m’affronter !',url:link}).catch(()=>{});
+  status('En attente de ton ami… La partie démarre toute seule.');
+}
+function openHost(n){
+  const p = n.peer = new Peer(pid(n.code), window.PEER_OPTS||{});
+  p.on('connection', c => {
+    if(net!==n) return c.close();
+    if(n.conn?.open){ c.on('open',()=>{ c.send({t:'full'}); setTimeout(()=>c.close(),500) }); return }
+    wire(n,c);
+  });
+  p.on('disconnected', () => { if(net===n && !p.destroyed) n.retry=setTimeout(()=>net===n&&!p.destroyed&&p.disconnected&&p.reconnect(),1500) });
+  p.on('error', e => {
+    if(net!==n || n.conn?.open || n.peer!==p) return;
+    status('Connexion difficile, nouvel essai…');
+    clearTimeout(n.retry); n.retry=setTimeout(()=>{ if(net===n){ p.destroy(); openHost(n) } },3000);
+  });
+}
+function join(code,name){
+  if(!ready()) return;
+  net = {role:'guest',code,name,rtt:0}; joining(); openGuest(net);
+}
+function joining(note){
+  wait('Connexion', `${note?`<p class="warn">${esc(note)}</p>`:''}<p style="margin:0">Connexion au duel <b>${esc(net.code)}</b></p>`);
+  status('Recherche de ton adversaire…');
+}
+function openGuest(n){
+  const p = n.peer = new Peer(window.PEER_OPTS||{});
+  n.tries = (n.tries||0)+1;
+  const again = () => { if(net!==n || n.peer!==p || n.conn?.open) return; clearTimeout(n.retry);
+    status(n.tries>4 ? 'Toujours rien. Vérifie que ton ami a gardé le jeu ouvert. Si ça bloque, essayez un autre réseau (Wi-Fi ou 4G).' : 'Ton ami n’est pas encore là, nouvel essai…');
+    n.retry=setTimeout(()=>{ if(net===n){ p.destroy(); openGuest(n) } },2500) };
+  p.on('open', () => { if(net!==n) return; const c=p.connect(pid(n.code),{reliable:true}); c.on('error',again); wire(n,c); setTimeout(again,12000) });
+  p.on('error', again);
+}
+function wire(n,c){
+  c.on('open', () => {
+    if(net!==n) return c.close();
+    n.conn=c; n.seen=Date.now(); n.tries=0; clearInterval(n.timer);
+    n.timer=setInterval(()=>{ if(Date.now()-n.seen>12000) lost(n,c); else send({t:'ping',at:performance.now()}) },2000);
+    if(n.role==='guest') send({t:'hello',name:n.name});
+  });
+  c.on('data', m => { if(net===n && n.conn===c && m && typeof m==='object'){ n.seen=Date.now(); heard(n,m) } });
+  c.on('close', () => lost(n,c));
+}
+function lost(n,c,left){
+  if(net!==n || n.conn!==c) return;
+  clearInterval(n.timer); n.conn=null; try{c.close()}catch{}
+  if(left) return n.role==='host' ? lobby('Ton adversaire a quitté la partie.') : (history.replaceState(null,'',location.pathname+location.search), home('Ton adversaire a quitté la partie.'));
+  const t='Connexion perdue avec ton adversaire.';
+  if(n.role==='host') lobby(t); else { joining(t); const p=n.peer; setTimeout(()=>{ if(net===n){ p.destroy(); openGuest(n) } },1000) }
+}
+function startRemote(){
+  const o={diff:net.opts.diff,goal:net.opts.goal,names:[net.opts.name,net.rival]};
+  send({t:'start',...o}); begin({mode:'host',me:0,...o});
+}
+function heard(n,m){
+  if(m.t==='ping') return send({t:'pong',at:m.at});
+  if(m.t==='pong') return void(n.rtt=performance.now()-m.at);
+  if(m.t==='bye') return lost(n,n.conn,true);
+  if(m.t==='bad'){ if(S){ S.lock[1-S.me]=performance.now()+2000; $('#n1').textContent=S.names[1-S.me]+' 🚫'; later(()=>$('#n1')&&($('#n1').textContent=S.names[1-S.me]),2000) } return }
+  if(n.role==='host'){
+    if(m.t==='hello'){ n.rival=cleanName(m.name); startRemote() }
+    else if(m.t==='again' && (!S||S.score.some(x=>x>=S.goal))) startRemote();
+    else if(m.t==='tap' && S && m.n===S.n){
+      // Un temps annoncé impossible (trop court vu la connexion) est corrigé.
+      claim(1, Math.max(+m.ms||0, performance.now()-S.t0-n.rtt-300));
+    }
+  }else{
+    if(m.t==='full'){ history.replaceState(null,'',location.pathname+location.search); home('Cette partie est déjà complète.') }
+    else if(m.t==='start' && LEVELS[m.diff]) begin({mode:'guest',me:1,diff:+m.diff,goal:+m.goal,names:m.names.map(cleanName)});
+    else if(m.t==='round' && S){ gen++; S.n=m.n; msg(''); show(m.c.map(Number)) }
+    else if(m.t==='point' && S?.cards){ S.score=m.score.map(Number); reveal(m.who?1:0,!!m.end) }
+  }
+}
+// Sur téléphone, envoyer le lien met le jeu en pause : on se reconnecte au retour.
+document.addEventListener('visibilitychange', () => { const p=net?.peer; if(!document.hidden && p?.disconnected && !p.destroyed) p.reconnect() });
+addEventListener('pagehide', () => send({t:'bye'}));
+addEventListener('hashchange', () => { if(!net && !S) home() });
+
+/* ---------- Décor : pistes de carte mère ---------- */
+function board(){
+  const w=innerWidth,h=innerHeight,g=15; let o='';
+  // [x départ, y départ, x du coude, décalage vertical, x d'arrivée, nombre de pistes]
+  for(const [x0,y0,xb,dy,x1,n] of [[0,.07,.16,.2,.44,6],[1,.1,.8,.24,.5,5],[0,.62,.1,.22,.36,7],[1,.95,.78,-.26,.56,6],[0,.42,.06,-.1,.24,4],[1,.52,.93,.12,.72,4]])
+    for(let k=0;k<n;k++){
+      const s=x0?-1:1, d=dy*h, v=Math.sign(d), X=xb*w-s*v*k*g*.414, y=y0*h+k*g, e=x1*w+s*((k*37)%5)*14;
+      const bx=X+s*Math.abs(d);
+      if((e-bx)*s<20) continue;
+      o+=`<path d="M${x0*w} ${y}H${X}L${bx} ${y+d}H${e}"/><circle cx="${e}" cy="${y+d}" r="5"/>`;
+    }
+  const el=document.getElementById('pcb'); el.setAttribute('viewBox',`0 0 ${w} ${h}`);
+  el.innerHTML=`<g fill="#43207a" stroke="#5b349b" stroke-width="4">${o.replace(/<path/g,'<path fill="none"')}</g>`;
+}
+board(); addEventListener('resize',board);
+home();
+}
+</script>
+</body>
+</html>
