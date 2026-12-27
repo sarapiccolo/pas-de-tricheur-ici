@@ -74,9 +74,9 @@ fieldset{border:0;margin:0;padding:0}
 .leds i{flex:1;height:7px;border-radius:4px;background:#4b2f78}.leds i.on{background:var(--gold)}
 .table{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;gap:clamp(8px,2.5vw,36px);padding:8px;position:relative}
 .table .card{width:min(44vw,70dvh)}
-.table.three .card{width:min(31vw,70dvh)}
+.table.three{flex-direction:row-reverse}.table.three .card{width:min(31vw,70dvh)}.remote .card:first-child .sym{cursor:default}
 .msg{position:absolute;inset:0;margin:auto;width:max-content;max-width:92%;height:max-content;padding:14px 30px;font-size:clamp(24px,5vw,44px);line-height:1.15;text-align:center;background:var(--gold);border-radius:18px;box-shadow:0 6px 0 var(--gold2),0 18px 30px #1a083a90;pointer-events:none;z-index:3;animation:pop .25s cubic-bezier(.2,1.6,.5,1)}
-@media(orientation:portrait){.table{flex-direction:column}.table .card{width:min(90vw,37dvh)}.table.three .card{width:min(84vw,27.5dvh)}.table.three .bar{display:none}.table.three .card:first-child{transform:rotate(180deg)}}
+@media(orientation:portrait){.table,.table.three{flex-direction:column}.table .card{width:min(90vw,37dvh)}.table.three .card{width:min(84vw,27.5dvh)}.local .bar,.remote .card:nth-child(2) .bar{display:none}.local .card:first-child{transform:rotate(180deg)}.table.remote .card{width:min(84vw,28.5dvh)}.table.remote .card:first-child{width:min(50vw,16dvh)}}
 @media(max-width:820px){.home{grid-template-columns:minmax(0,1fr);align-items:start;gap:26px}.demo{justify-content:center}.demo .card{width:min(44%,200px)}.lead{font-size:16px;margin-bottom:14px}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
@@ -169,7 +169,7 @@ function home(note){
     $('#local').onclick = () => begin({mode:'local',...opts(),names:[readName(),'Joueur 2'],me:0});
     $('#solo').onclick = () => begin({mode:'solo',...opts(),names:[readName(),''],me:0});
     $('#go').onclick = () => { const c=$('#code').value.trim().toUpperCase(); /^[A-Z0-9]{5}$/.test(c) ? join(c,readName()) : $('#code').focus() };
-    $('#code').onkeydown = e => e.key==='Enter' && $('#go').click();
+    $('#code').onkeydown = e => { if(e.key==='Enter') $('#go').click() };
   }
 }
 function demo(){
@@ -190,7 +190,7 @@ function begin(o){
     <span class="big" id="clock"></span>
     <button class="btn" id="quit">Quitter</button>
     <div class="p"><span id="n1"></span><b class="big" id="s1"></b></div></header>${S.mode==='solo'?'':'<div class="leds" aria-hidden="true"><div></div><div></div></div>'}
-    <div class="table ${S.mode==='local'?'three':''}"></div></div>`;
+    <div class="table ${S.mode==='solo'?'':S.mode==='local'?'three local':'three remote'}"></div></div>`;
   const other = 1-S.me;
   $('#n0').textContent = S.names[S.me];
   $('#n1').textContent = S.mode==='solo' ? 'Record '+best() : S.names[other];
@@ -229,13 +229,15 @@ function deal(){
 function show(c){
   S.cards = c.map(i=>S.deck[i]); S.open=true; S.claims=[]; S.done=false; S.t0=performance.now();
   if(S.mode!=='solo') $('#n1').textContent = S.names[1-S.me];
-  const mine = i => cardHTML(S.cards[1+i], S.names[i], i), mid = cardHTML(S.cards[0],'Centre',-1);
-  $('.table').innerHTML = S.mode==='local' ? mine(1)+mid+mine(0) : mid+mine(S.me);
+  const remote = S.mode==='host'||S.mode==='guest';
+  const mine = i => cardHTML(S.cards[1+i], S.names[i]+(remote&&i===S.me?' (toi)':''), i), mid = cardHTML(S.cards[0],'Centre',-1);
+  $('.table').innerHTML = S.mode==='solo' ? mid+mine(0) : mine(1-S.me)+mid+mine(S.me);
   [0,1].forEach(paintLock);
 }
 function tapped(t){
   const w = +t.closest('.card').dataset.who;
   if(S.mode==='local' && w<0) return;           // à deux ici : chacun sur sa carte
+  if(S.mode!=='local' && w===1-S.me) return;     // la carte adverse se regarde seulement
   const who = S.mode==='local' ? w : S.me, now = performance.now();
   if(!S.open || now<S.lock[who]) return;
   const s = +t.dataset.s;
@@ -373,7 +375,7 @@ function heard(n,m){
   if(m.t==='ping') return send({t:'pong',at:m.at});
   if(m.t==='pong') return void(n.rtt=performance.now()-m.at);
   if(m.t==='bye') return lost(n,n.conn,true);
-  if(m.t==='bad'){ if(S){ S.lock[1-S.me]=performance.now()+2000; $('#n1').textContent=S.names[1-S.me]+' 🚫'; later(()=>$('#n1')&&($('#n1').textContent=S.names[1-S.me]),2000) } return }
+  if(m.t==='bad'){ if(S){ S.lock[1-S.me]=performance.now()+2000; paintLock(1-S.me); $('#n1').textContent=S.names[1-S.me]+' 🚫'; later(()=>$('#n1')&&($('#n1').textContent=S.names[1-S.me]),2000) } return }
   if(n.role==='host'){
     if(m.t==='hello'){ n.rival=cleanName(m.name); startRemote() }
     else if(m.t==='again' && (!S||S.score.some(x=>x>=S.goal))) startRemote();
